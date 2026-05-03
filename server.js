@@ -27,28 +27,78 @@ const { authenticate } = require('./middleware/auth');
 
     const normalizeOrigin = (value) => {
       if (!value || typeof value !== 'string') return '';
-      const trimmed = value.trim();
+      const trimmed = value.trim().replace(/^['"]+|['"]+$/g, '');
       if (!trimmed) return '';
       return trimmed.replace(/\/+$/, '').toLowerCase();
     };
 
-    const getCorsOrigin = () => {
-      if (process.env.CLIENT_URL) {
-        const allowed = process.env.CLIENT_URL.split(',')
-          .map((url) => normalizeOrigin(url))
-          .filter(Boolean);
+    const parseAllowedOrigins = (raw) => {
+      if (!raw || typeof raw !== 'string') return [];
+      return raw
+        .split(/[\n,]+/)
+        .map((s) => normalizeOrigin(s))
+        .filter(Boolean);
+    };
 
-        return (origin, callback) => {
-          const requestOrigin = normalizeOrigin(origin || '');
-          if (!origin || allowed.includes(requestOrigin)) {
-            callback(null, true);
-          } else {
-            console.warn(`CORS blocked origin: ${origin}. Allowed: ${allowed.join(', ')}`);
-            callback(null, false);
-          }
-        };
+    const originIsAllowed = (requestOrigin, allowedList) => {
+      const req = normalizeOrigin(requestOrigin);
+      if (!req) return false;
+      if (allowedList.includes(req)) return true;
+
+      let requestHostname = '';
+      try {
+        requestHostname = new URL(req).hostname.toLowerCase();
+      } catch {
+        return false;
       }
-      return true;
+
+      for (const entry of allowedList) {
+        try {
+          const withScheme = entry.startsWith('http') ? entry : `https://${entry}`;
+          const { hostname: allowedHost } = new URL(withScheme);
+          const ah = allowedHost.toLowerCase();
+          if (requestHostname === ah) return true;
+          if (ah.endsWith('.vercel.app')) {
+            const slug = ah.replace(/\.vercel\.app$/i, '');
+            if (
+              requestHostname.endsWith('.vercel.app') &&
+              (requestHostname === `${slug}.vercel.app` ||
+                requestHostname.startsWith(`${slug}-`))
+            ) {
+              return true;
+            }
+          }
+        } catch {
+          continue;
+        }
+      }
+      return false;
+    };
+
+    const getCorsOrigin = () => {
+      const raw = process.env.CLIENT_URL;
+      if (!raw || !String(raw).trim()) {
+        return true;
+      }
+      const allowed = parseAllowedOrigins(raw);
+      if (allowed.length === 0) {
+        return true;
+      }
+
+      console.log(`CORS: ${allowed.length} allowed origin(s) configured (Vercel previews matched by slug).`);
+
+      return (origin, callback) => {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        if (originIsAllowed(origin, allowed)) {
+          callback(null, true);
+        } else {
+          console.warn(`CORS blocked origin: ${origin}. Parsed allow list: ${allowed.join(' | ')}`);
+          callback(null, false);
+        }
+      };
     };
 
     app.use(cors({
@@ -56,6 +106,7 @@ const { authenticate } = require('./middleware/auth');
       credentials: true,
       methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
+      optionsSuccessStatus: 204,
     }));
 
     app.use(express.json({ limit: '50mb' }));
