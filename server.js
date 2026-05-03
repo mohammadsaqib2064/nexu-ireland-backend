@@ -25,14 +25,26 @@ const { authenticate } = require('./middleware/auth');
       crossOriginEmbedderPolicy: false,
     }));
 
+    const normalizeOrigin = (value) => {
+      if (!value || typeof value !== 'string') return '';
+      const trimmed = value.trim();
+      if (!trimmed) return '';
+      return trimmed.replace(/\/+$/, '').toLowerCase();
+    };
+
     const getCorsOrigin = () => {
       if (process.env.CLIENT_URL) {
-        const origins = process.env.CLIENT_URL.split(',').map(url => url.trim());
+        const allowed = process.env.CLIENT_URL.split(',')
+          .map((url) => normalizeOrigin(url))
+          .filter(Boolean);
+
         return (origin, callback) => {
-          if (!origin || origins.includes(origin)) {
+          const requestOrigin = normalizeOrigin(origin || '');
+          if (!origin || allowed.includes(requestOrigin)) {
             callback(null, true);
           } else {
-            callback(new Error('Not allowed by CORS'));
+            console.warn(`CORS blocked origin: ${origin}. Allowed: ${allowed.join(', ')}`);
+            callback(null, false);
           }
         };
       }
