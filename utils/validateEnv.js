@@ -13,11 +13,11 @@ const validateEnv = async () => {
   });
 
   if (missing.length > 0) {
-    console.error('\n❌ Missing required environment variables:');
+    console.error('\nMissing required environment variables:');
     missing.forEach((varName) => {
       console.error(`   - ${varName}`);
     });
-    console.error('\nPlease ensure all required variables are set in your .env file.\n');
+    console.error('\nSet the missing variables in .env (see .env.example).\n');
     process.exit(1);
   }
 
@@ -28,17 +28,17 @@ const validateEnv = async () => {
   }
 
   if (!mongoUri.startsWith('mongodb://') && !mongoUri.startsWith('mongodb+srv://')) {
-    console.error('\n❌ Invalid MONGODB_URI format.');
+    console.error('\nInvalid MONGODB_URI format.');
     console.error('URI must start with "mongodb://" or "mongodb+srv://"\n');
     process.exit(1);
   }
 
   if (process.env.JWT_SECRET.length < 32) {
-    console.error('\n❌ JWT_SECRET must be at least 32 characters long for security.\n');
+    console.error('\nJWT_SECRET must be at least 32 characters long.\n');
     process.exit(1);
   }
 
-  console.log('✅ Environment variables validated successfully');
+  console.log('Environment variables validated');
 };
 
 if (require.main === module) {

@@ -5,8 +5,6 @@ const cors = require('cors');
 const helmet = require('helmet');
 const validateEnv = require('./utils/validateEnv');
 const errorHandler = require('./middleware/errorHandler');
-const { authenticate } = require('./middleware/auth');
-
 (async () => {
   try {
     await validateEnv();
@@ -115,9 +113,6 @@ const { authenticate } = require('./middleware/auth');
     app.use('/api/inquiry', require('./routes/inquiry'));
     app.use('/api/properties', require('./routes/properties'));
     app.use('/api/auth', require('./routes/auth'));
-    app.get('/api/auth/me', authenticate, (req, res) => {
-      res.status(200).json({ success: true, user: req.user });
-    });
 
     app.get('/api/health', (req, res) => {
       res.json({ status: 'OK', message: 'Server is running' });

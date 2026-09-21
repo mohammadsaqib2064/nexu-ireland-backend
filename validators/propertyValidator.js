@@ -185,7 +185,6 @@ const validateProperty = (req, res, next) => {
     console.error('[Validation] Property payload rejected:', {
       method: req.method,
       path: req.originalUrl,
-      body: req.body,
       errors: error.details.map((detail) => ({
         field: detail.path.join('.'),
         message: detail.message,

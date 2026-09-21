@@ -3,7 +3,6 @@ const User = require('../src/models/User');
 
 const login = async (req, res, next) => {
   try {
-    // Normalize email so login works even if casing/spaces differ.
     const { email, password } = req.validatedData;
     const normalizedEmail = email.toLowerCase().trim();
     const user = await User.findOne({ email: normalizedEmail });
@@ -23,7 +22,6 @@ const login = async (req, res, next) => {
       });
     }
 
-    // Keep role in token so downstream middleware can gate demo/admin actions.
     const token = jwt.sign(
       { id: user._id, role: user.role },
       process.env.JWT_SECRET,
@@ -43,7 +41,6 @@ const login = async (req, res, next) => {
 };
 
 const me = (req, res) => {
-  // If we hit this route, auth middleware already validated the token.
   return res.status(200).json({ success: true, user: req.user });
 };
 

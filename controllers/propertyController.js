@@ -99,13 +99,6 @@ const resolveFinalImagesArray = async ({
   deletedImages = [],
   uploadedImages = [],
 }) => {
-  // Keep one path for image merge/delete logic so create/update stay consistent.
-  console.log(`[Cloudinary] Upload pipeline start (${mode})`, {
-    uploadedCount: uploadedImages.length,
-    deletedCount: deletedImages.length,
-    retainedCount: existingImagesFromUI.length,
-  });
-
   const deletedImageSet = new Set(deletedImages);
   const deletedExistingImages = existingDbImages.filter((url) => deletedImageSet.has(url));
   const retainedExistingImages = existingImagesFromUI.filter((url) => !deletedImageSet.has(url));
@@ -119,10 +112,6 @@ const resolveFinalImagesArray = async ({
         .map((publicId) => cloudinary.uploader.destroy(publicId, { invalidate: true, resource_type: 'image' }))
     );
   }
-
-  console.log(`[Cloudinary] Upload pipeline complete (${mode})`, {
-    finalCount: finalImagesArray.length,
-  });
 
   return finalImagesArray;
 };
@@ -183,7 +172,6 @@ const getPropertyById = async (req, res, next) => {
 
 const createProperty = async (req, res, next) => {
   try {
-    console.log('[Controller] createProperty started');
     const uploadedImages = asImageArray((req.files || []).map((file) => file.path || file.secure_url || file.url));
     const bodyImages = asImageArray(req.validatedData.existingImages || req.validatedData.images);
     const legacyImage = asImageArray(req.validatedData.image);
@@ -207,8 +195,6 @@ const createProperty = async (req, res, next) => {
       images,
       image: null,
     });
-    // Legacy single-image field is intentionally nulled after array migration.
-    console.log('[DB] Saving property create with images:', images.length);
     await property.save();
 
     res.status(201).json({ 
@@ -224,7 +210,6 @@ const createProperty = async (req, res, next) => {
 
 const updateProperty = async (req, res, next) => {
   try {
-    console.log('[Controller] updateProperty started');
     const validatedData = req.validatedData || {};
     const existingProperty = await Property.findById(req.params.id);
 
@@ -236,7 +221,6 @@ const updateProperty = async (req, res, next) => {
     }
 
     const uploadedImages = asImageArray((req.files || []).map((file) => file.path || file.secure_url || file.url));
-    // Frontend controls which existing images should survive after edit.
     const existingImagesFromBody = mergeUniqueImages(
       parseJsonImageArray(req.body?.existingImages),
       asImageArray(validatedData.existingImages)
@@ -247,12 +231,7 @@ const updateProperty = async (req, res, next) => {
     );
     const deletedSet = new Set(deletedImages);
     const retainedImages = existingImagesFromBody.filter((url) => !deletedSet.has(url));
-    // Final list = kept old URLs + newly uploaded files.
     const finalImagesArray = mergeUniqueImages(retainedImages, uploadedImages);
-
-    console.log('FRONTEND SENT THESE IMAGES:', req.body.existingImages);
-    console.log('FRONTEND SENT DELETED IMAGES:', req.body.deletedImages);
-    console.log('SAVING TO DB:', finalImagesArray);
 
     if (finalImagesArray.length === 0) {
       return res.status(400).json({
@@ -270,8 +249,7 @@ const updateProperty = async (req, res, next) => {
     delete updateData.removedImages;
     delete updateData.existingImages;
 
-    console.log('[DB] Updating property with strict images overwrite');
-    // Force overwrite prevents deleted images from sneaking back in.
+    // $set images so a deleted URL cannot be left behind by a partial merge.
     const property = await Property.findByIdAndUpdate(req.params.id, {
       $set: {
         ...updateData,
@@ -285,7 +263,6 @@ const updateProperty = async (req, res, next) => {
 
     const previousDbImages = asImageArray(existingProperty.images);
     const finalImageSet = new Set(finalImagesArray);
-    // Anything removed from DB should also be cleaned from Cloudinary.
     const removedImages = previousDbImages.filter((url) => !finalImageSet.has(url));
 
     if (removedImages.length > 0) {

@@ -4,7 +4,7 @@ const Property = require('../models/Property');
 const createInquiry = async (req, res, next) => {
   try {
     let propertyTitle = 'General Inquiry';
-    // Save title snapshot so inquiry still makes sense if listing is removed later.
+    // Snapshot the listing title so the inquiry remains readable if the property is deleted later.
     if (req.validatedData.propertyId) {
       const property = await Property.findById(req.validatedData.propertyId).select('title');
       propertyTitle = property?.title || 'Listing Unavailable';
@@ -31,7 +31,6 @@ const createInquiry = async (req, res, next) => {
 
 const getAllInquiries = async (req, res, next) => {
   try {
-    // Most recent first helps admins triage new leads quickly.
     const inquiries = await Inquiry.find()
       .populate('propertyId')
       .sort({ createdAt: -1 });
@@ -46,7 +45,6 @@ const getAllInquiries = async (req, res, next) => {
 
 const deleteInquiry = async (req, res, next) => {
   try {
-    // Hard delete is fine here since these are admin-managed lead records.
     const inquiry = await Inquiry.findByIdAndDelete(req.params.id);
     if (!inquiry) {
       return res.status(404).json({
